@@ -1,7 +1,0 @@
-export enum Roles {
-    SUPERADMIN = 'SUPERADMIN',
-    DIRECTOR = 'DIRECTOR',
-    ADMIN = 'ADMIN',
-    TEACHER = 'TEACHER',
-    STUDENT = 'STUDENT'
-}
