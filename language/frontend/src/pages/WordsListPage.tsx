@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
 import { api } from '../api/axios';
 import { getWords } from '../api/words.api';
-import { logout } from '../api/auth.api';
+import { Navbar } from '../components/Navbar';
 import { WordCard } from '../components/WordCard';
 import type {
-  AuthUser,
   CefrLevel,
   DictionaryModel,
   PartOfSpeechModel,
@@ -18,17 +16,7 @@ const CEFR_GROUPS: { label: string; levels: CefrLevel[] }[] = [
   { label: 'C1-C2', levels: ['c1', 'c2'] },
 ];
 
-function getStoredUser(): AuthUser | null {
-  try {
-    const raw = localStorage.getItem('auth_user');
-    return raw ? (JSON.parse(raw) as AuthUser) : null;
-  } catch {
-    return null;
-  }
-}
-
 export function WordsListPage() {
-  const navigate = useNavigate();
   const [words, setWords] = useState<WordModel[]>([]);
   const [dictionaries, setDictionaries] = useState<DictionaryModel[]>([]);
   const [partsOfSpeech, setPartsOfSpeech] = useState<PartOfSpeechModel[]>([]);
@@ -39,9 +27,6 @@ export function WordsListPage() {
   const [activeLevelPill, setActiveLevelPill] = useState<string>('All levels');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const user = getStoredUser();
-  const isAuthenticated = Boolean(localStorage.getItem('access_token'));
 
   useEffect(() => {
     let active = true;
@@ -148,82 +133,20 @@ export function WordsListPage() {
     }
   }
 
-  function handleLogout() {
-    logout();
-    navigate('/login');
+  function resetAllFilters() {
+    setSearch('');
+    setSelectedPosIds([]);
+    setSelectedCefrGroups([]);
+    setSelectedDictIds([]);
+    setActiveLevelPill('All levels');
   }
 
   return (
     <div className="min-h-screen bg-[#f8f9fb] text-slate-900">
-      <header className="border-b border-slate-200/80 bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <NavLink to="/" className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
-                <svg
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-              </span>
-              <span className="text-lg font-bold tracking-tight text-blue-600">
-                LexiSearch
-              </span>
-            </NavLink>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setSelectedPosIds([]);
-                setSelectedCefrGroups([]);
-                setSelectedDictIds([]);
-                setActiveLevelPill('All levels');
-              }}
-              className="text-sm font-medium text-slate-600 hover:text-slate-900"
-            >
-              Dictionaries
-            </button>
-
-            {activeDictionary && (
-              <span className="hidden rounded-lg bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 sm:inline-block">
-                {activeDictionary.title}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-4 text-sm">
-            {isAuthenticated ? (
-              <>
-                <span className="hidden text-slate-600 sm:inline">
-                  {user?.username ?? 'Admin'}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-lg bg-blue-600 px-4 py-1.5 font-semibold text-white transition hover:bg-blue-700"
-                >
-                  Profile
-                </button>
-              </>
-            ) : (
-              <NavLink
-                to="/login"
-                className="rounded-lg bg-blue-600 px-4 py-1.5 font-semibold text-white transition hover:bg-blue-700"
-              >
-                Sign in
-              </NavLink>
-            )}
-          </div>
-        </div>
-      </header>
+      <Navbar
+        activeDictionary={activeDictionary}
+        onResetDictionaries={resetAllFilters}
+      />
 
       {!isFiltering ? (
         <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -272,12 +195,12 @@ export function WordsListPage() {
             </div>
           </div>
 
-          <section className="mt-12">
-            <h2 className="text-lg font-bold text-slate-900">
-              Active dictionaries
-            </h2>
+          {dictionaries.length > 0 && (
+            <section className="mt-12">
+              <h2 className="text-lg font-bold text-slate-900">
+                Active dictionaries
+              </h2>
 
-            {dictionaries.length > 0 ? (
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {dictionaries.map((dict) => (
                   <button
@@ -302,9 +225,37 @@ export function WordsListPage() {
                   </button>
                 ))}
               </div>
-            ) : (
-              <div className="mt-4 grid gap-3">
-                {words.slice(0, 6).map((item) => (
+            </section>
+          )}
+
+          <section className="mt-10">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">
+                All words ({filteredWords.length})
+              </h2>
+            </div>
+
+            {loading && (
+              <p className="py-10 text-center text-sm text-slate-500">
+                Yuklanmoqda...
+              </p>
+            )}
+
+            {error && (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
+            {!loading && !error && filteredWords.length === 0 && (
+              <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                Hozircha so'zlar yo'q.
+              </div>
+            )}
+
+            {!loading && !error && filteredWords.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {filteredWords.map((item) => (
                   <WordCard key={item.id} word={item} />
                 ))}
               </div>
@@ -314,7 +265,20 @@ export function WordsListPage() {
       ) : (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-7 sm:px-6 lg:grid-cols-[240px_1fr]">
           <aside className="h-fit rounded-2xl border border-slate-200/90 bg-white p-5">
-            <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Filters
+              </span>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                Clear all
+              </button>
+            </div>
+
+            <div className="mt-5">
               <h2 className="text-xs font-bold tracking-wide text-slate-900">
                 Part of speech
               </h2>
@@ -400,7 +364,7 @@ export function WordsListPage() {
 
             <p className="mt-4 text-xs text-slate-500">
               {search.trim()
-                ? `Results for "${search.trim()}"`
+                ? `Results for "${search.trim()}" (${filteredWords.length})`
                 : `Showing ${filteredWords.length} words`}
             </p>
 

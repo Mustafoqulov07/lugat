@@ -1,5 +1,6 @@
 import { api } from "./client";
-import type { LoginRequest, LoginResponse } from "../types/models";
+import { clearAuthToken, setAuthToken } from "../utils/cookie";
+import type { AuthUser, LoginRequest, LoginResponse } from "../types/models";
 
 export async function login(payload: LoginRequest): Promise<string> {
   const { data } = await api.post<LoginResponse>("/auth/login", payload);
@@ -9,15 +10,24 @@ export async function login(payload: LoginRequest): Promise<string> {
     throw new Error("Token topilmadi");
   }
 
-  localStorage.setItem("access_token", token);
+  setAuthToken(token, 7);
+
+  if (data.user) {
+    sessionStorage.setItem("auth_user", JSON.stringify(data.user));
+  }
+
   return token;
 }
 
-export async function getMe() {
-  const { data } = await api.get("/auth/me");
+export async function getMe(): Promise<AuthUser> {
+  const { data } = await api.get<AuthUser>("/auth/me");
+  if (data) {
+    sessionStorage.setItem("auth_user", JSON.stringify(data));
+  }
   return data;
 }
 
 export function logout(): void {
-  localStorage.removeItem("access_token");
+  clearAuthToken();
+  sessionStorage.removeItem("auth_user");
 }

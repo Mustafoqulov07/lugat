@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { login } from '../api/auth.api';
+import { api } from '../api/axios';
+import { getAuthToken, setAuthToken } from '../utils/cookie';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -10,19 +11,32 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (getAuthToken()) {
+      navigate('/', { replace: true });
+    }
+  }, [navigate]);
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
     try {
-      await login({ username, password });
-      if (rememberMe) {
-        localStorage.setItem('remember_me', 'true');
-      } else {
-        localStorage.removeItem('remember_me');
+      const res = await api.post('/auth/login', { username, password });
+      const token =
+        res.data?.accessToken ?? res.data?.access_token ?? res.data?.token;
+
+      if (!token) {
+        throw new Error('Token topilmadi');
       }
-      navigate('/');
+
+      setAuthToken(token, rememberMe ? 7 : 1);
+      if (res.data?.user) {
+        sessionStorage.setItem('auth_user', JSON.stringify(res.data.user));
+      }
+
+      navigate('/', { replace: true });
     } catch {
       setError("Login yoki parol noto'g'ri.");
     } finally {
@@ -33,25 +47,34 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f8f9fb] px-4 py-10 text-slate-900">
       <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xs">
-        <NavLink to="/" className="inline-flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </span>
+            <span className="text-lg font-bold tracking-tight text-blue-600">
+              LexiSearch
+            </span>
           </span>
-          <span className="text-lg font-bold tracking-tight text-blue-600">
-            LexiSearch
-          </span>
-        </NavLink>
+
+          <NavLink
+            to="/register"
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Register
+          </NavLink>
+        </div>
 
         <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900">
           Sign in to continue
